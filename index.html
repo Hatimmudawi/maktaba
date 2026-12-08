@@ -148,15 +148,16 @@ async function getToken(){
 async function openBook(i){
  const b=DATA.books[i];if(!b)return;
  const rel=b.p.split('/').map(encodeURIComponent).join('/');
- const url="https://graph.microsoft.com/v1.0/me/drive/root:/"+encodeURIComponent(BOOKS_ROOT)+"/"+rel+"?$select=id,name,webUrl,@microsoft.graph.downloadUrl";
+ const url="https://graph.microsoft.com/v1.0/me/drive/root:/"+encodeURIComponent(BOOKS_ROOT)+"/"+rel;
+ const w=window.open('about:blank','_blank');
  try{
   const tok=await getToken();
   const res=await fetch(url,{headers:{Authorization:"Bearer "+tok}});
   if(!res.ok){throw new Error(res.status==404?"الكتاب غير موجود في مجلد Books بحسابك (تأكد من إضافة اختصار المجلد).":("خطأ "+res.status));}
   const j=await res.json();
-  const link=j["@microsoft.graph.downloadUrl"]||j.webUrl;
-  window.open(link,"_blank");
- }catch(e){alert("تعذّر فتح الكتاب: "+(e.message||e));}
+  const link=j["@microsoft.graph.downloadUrl"]||j["@content.downloadUrl"]||j.webUrl;
+  if(w){w.location.href=link;}else{window.open(link,"_blank");}
+ }catch(e){if(w)w.close();alert("تعذّر فتح الكتاب: "+(e.message||e));}
 }
 
 const CC={"فلسفة ومنطق":"#5b7db1","روايات وقصص":"#b5564e","سير وتراجم ومذكرات":"#4e8c7d","تاريخ وسياسة":"#8a6d3b","أدب وشعر ونقد":"#9c5a8f","أديان ومعتقدات":"#7a6cc4","اقتصاد وعلوم اجتماعية":"#3f8ea3","عقيدة وفكر إسلامي":"#2f8f5b","تنمية ذاتية وإدارة":"#c98a3b","سودانيات":"#a0522d","تصوف وتزكية":"#6a8f3c","علوم وطبيعة وطب":"#3f9a8e","فقه وأصول":"#4a7a4a","لغة":"#9a7b4f","علم نفس":"#b06a9e","حاسوب وتقنية":"#5a6f8c","عسكري وحروب واستخبارات":"#7a5c4a","قانون":"#6b6b8a","تفسير وعلوم قرآن":"#3d8a6b","إنجليزي English":"#6d7278"};

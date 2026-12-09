@@ -137,7 +137,25 @@ async function signIn(){
   account=r.account;showApp();
  }catch(e){sp.style.display='none';er.textContent="تعذّر الدخول: "+(e.errorMessage||e.message||e);}
 }
-function signOut(){if(msalApp)msalApp.logoutPopup().catch(()=>{});}
+let BOOKS_BASE=null;
+async function getBooksBase(){
+ if(BOOKS_BASE)return BOOKS_BASE;
+ const tok=await getToken();
+ const res=await fetch("https://graph.microsoft.com/v1.0/me/drive/root/children?$select=id,name,remoteItem,folder&$top=400",{headers:{Authorization:"Bearer "+tok}});
+ if(!res.ok)throw new Error("تعذّر قراءة الملفات ("+res.status+")");
+ const j=await res.json();
+ const item=(j.value||[]).find(x=>x.name===BOOKS_ROOT&&(x.folder||x.remoteItem));
+ if(!item)throw new Error("لم يُعثر على مجلد Books في حسابك. على المشارَك معهم: افتح الدعوة وأضف «Add shortcut to My files» واترك الاسم Books.");
+ if(item.remoteItem){
+  const ri=item.remoteItem;
+  const drv=(ri.parentReference&&ri.parentReference.driveId)||ri.driveId;
+  BOOKS_BASE="https://graph.microsoft.com/v1.0/drives/"+drv+"/items/"+ri.id;
+ }else{
+  BOOKS_BASE="https://graph.microsoft.com/v1.0/me/drive/items/"+item.id;
+ }
+ return BOOKS_BASE;
+}
+function signOut(){BOOKS_BASE=null;if(msalApp)msalApp.logoutPopup().catch(()=>{});}
 function showApp(){document.getElementById('gate').style.display='none';
  document.getElementById('who').innerHTML=(account?('👤 '+(account.name||account.username)+' · <a href="#" onclick="signOut();return false" style="color:#ffd79b">خروج</a>'):'');}
 async function getToken(){
@@ -148,16 +166,24 @@ async function getToken(){
 async function openBook(i){
  const b=DATA.books[i];if(!b)return;
  const rel=b.p.split('/').map(encodeURIComponent).join('/');
- const url="https://graph.microsoft.com/v1.0/me/drive/root:/"+encodeURIComponent(BOOKS_ROOT)+"/"+rel;
  const w=window.open('about:blank','_blank');
+ if(w){try{w.document.write('<title>فتح الكتاب…</title><div style=\'font-family:sans-serif;direction:rtl;text-align:center;margin-top:40vh;color:#1f6f6b\'>… جارٍ تحميل الكتاب</div>');}catch(e){}}
  try{
   const tok=await getToken();
-  const res=await fetch(url,{headers:{Authorization:"Bearer "+tok}});
-  if(!res.ok){throw new Error(res.status==404?"الكتاب غير موجود في مجلد Books بحسابك (تأكد من إضافة اختصار المجلد).":("خطأ "+res.status));}
-  const j=await res.json();
-  const link=j["@microsoft.graph.downloadUrl"]||j["@content.downloadUrl"]||j.webUrl;
-  if(w){w.location.href=link;}else{window.open(link,"_blank");}
- }catch(e){if(w)w.close();alert("تعذّر فتح الكتاب: "+(e.message||e));}
+  const folder=await getBooksBase();
+  const base=folder+":/"+rel;
+  const drvBase=folder.split("/items/")[0];
+  const meta=await fetch(base+"?$select=id,name,webUrl,@microsoft.graph.downloadUrl",{headers:{Authorization:"Bearer "+tok}});
+  if(!meta.ok){throw new Error(meta.status==404?"هذا الكتاب غير موجود في مجلد Books (قد يكون اسم المجلد أو الملف مختلفًا).":("خطأ "+meta.status));}
+  const j=await meta.json();
+  let link=j["@microsoft.graph.downloadUrl"]||j["@content.downloadUrl"];
+  if(link){if(w){w.location.href=link;}else{window.open(link,"_blank");}return;}
+  const r=await fetch(drvBase+"/items/"+j.id+"/content",{headers:{Authorization:"Bearer "+tok}});
+  if(!r.ok)throw new Error("تعذّر تحميل محتوى الكتاب ("+r.status+")");
+  const blob=await r.blob();
+  const u=URL.createObjectURL(blob);
+  if(w){w.location.href=u;}else{window.open(u,"_blank");}
+ }catch(e){if(w){try{w.close();}catch(_){}}alert("تعذّر فتح الكتاب: "+(e.message||e));}
 }
 
 const CC={"فلسفة ومنطق":"#5b7db1","روايات وقصص":"#b5564e","سير وتراجم ومذكرات":"#4e8c7d","تاريخ وسياسة":"#8a6d3b","أدب وشعر ونقد":"#9c5a8f","أديان ومعتقدات":"#7a6cc4","اقتصاد وعلوم اجتماعية":"#3f8ea3","عقيدة وفكر إسلامي":"#2f8f5b","تنمية ذاتية وإدارة":"#c98a3b","سودانيات":"#a0522d","تصوف وتزكية":"#6a8f3c","علوم وطبيعة وطب":"#3f9a8e","فقه وأصول":"#4a7a4a","لغة":"#9a7b4f","علم نفس":"#b06a9e","حاسوب وتقنية":"#5a6f8c","عسكري وحروب واستخبارات":"#7a5c4a","قانون":"#6b6b8a","تفسير وعلوم قرآن":"#3d8a6b","إنجليزي English":"#6d7278"};

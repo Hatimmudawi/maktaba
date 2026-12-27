@@ -28,6 +28,10 @@ select.tbtn{appearance:none}
 .wrap{display:flex;max-width:1500px;margin:0 auto}
 aside{width:244px;flex-shrink:0;padding:16px 11px;position:sticky;top:64px;height:calc(100vh - 64px);overflow:auto}
 .cat{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:9px;cursor:pointer;font-size:14px;margin-bottom:2px;transition:.15s}
+.catbanner{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 13px;border-radius:11px;cursor:pointer;font-size:14.5px;font-weight:800;margin:8px 0 10px;background:linear-gradient(90deg,var(--accent2),#e0bd6a);color:#4a3410;box-shadow:0 3px 9px rgba(0,0,0,.14)}
+.catbanner .n{font-size:11px;background:rgba(0,0,0,.22);color:#fff;padding:1px 8px;border-radius:20px}
+.catbanner:hover{filter:brightness(1.06)}
+.catbanner.on{box-shadow:0 0 0 2px var(--accent),0 3px 9px rgba(0,0,0,.14)}
 .cat:hover{background:var(--hov)}
 .cat.on{background:var(--accent);color:#fff;font-weight:700}
 .cat .n{font-size:11px;background:rgba(127,127,127,.18);padding:1px 8px;border-radius:20px}
@@ -200,19 +204,23 @@ function applyTheme(n){const t=TH[n]||TH["زيتوني"],r=document.documentElem
 (function(){let h="";for(const n in TH)h+='<span class="sw" data-n="'+n+'" title="'+n+'" style="background:'+TH[n].a+'" onclick="applyTheme(\''+n+'\')"></span>';document.getElementById("themes").innerHTML=h;})();
 function toggleDark(){const d=document.body.classList.toggle('dark');document.getElementById('darkBtn').textContent=d?'☀️':'🌙';SS("libDark",d?"1":"0");if(d){['--bg','--card','--line','--chipbg','--chipink','--chipbd','--hov'].forEach(v=>document.documentElement.style.removeProperty(v));}else applyTheme(S("libTheme","زيتوني"));}
 function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
-function buildSide(){let h='<div class="cat'+(cur==="الكل"?' on':'')+'" onclick="pick(\'الكل\')"><span>📖 كل الكتب</span><span class="n">'+DATA.books.length+'</span></div>';
-h+='<div class="cat'+(cur==="__fav"?' on':'')+'" onclick="pick(\'__fav\')"><span>⭐ المفضّلة</span><span class="n">'+favs.size+'</span></div>';
-for(const[c,n]of DATA.cats)h+='<div class="cat'+(cur===c?' on':'')+'" onclick="pick(\''+c.replace(/'/g,"\\'")+'\')"><span>'+c+'</span><span class="n">'+n+'</span></div>';
-document.getElementById("side").innerHTML=h;}
+function buildSide(){
+ const nbooks=DATA.books.filter(b=>b.c!=='ملخصات').length;
+ const nsum=DATA.books.filter(b=>b.c==='ملخصات').length;
+ let h='<div class="cat'+(cur==="الكل"?' on':'')+'" onclick="pick(\'الكل\')"><span>📖 كل الكتب</span><span class="n">'+nbooks+'</span></div>';
+ h+='<div class="cat'+(cur==="__fav"?' on':'')+'" onclick="pick(\'__fav\')"><span>⭐ المفضّلة</span><span class="n">'+favs.size+'</span></div>';
+ if(nsum)h+='<div class="catbanner'+(cur==="ملخصات"?' on':'')+'" onclick="pick(\'ملخصات\')"><span>📄 الملخّصات</span><span class="n">'+nsum+'</span></div>';
+ for(const[c,n]of DATA.cats){if(c==='ملخصات')continue;h+='<div class="cat'+(cur===c?' on':'')+'" onclick="pick(\''+c.replace(/'/g,"\\'")+'\')"><span>'+c+'</span><span class="n">'+n+'</span></div>';}
+ document.getElementById("side").innerHTML=h;}
 function pick(c){cur=c;document.querySelector('aside').classList.remove('show');render();buildSide();}
 function setSort(v){sort=v;render();}
-function curList(){let l=DATA.books.filter(b=>cur==="الكل"?1:cur==="__fav"?favs.has(b._i):b.c===cur);
+function curList(){let l=DATA.books.filter(b=>cur==="الكل"?b.c!=='ملخصات':cur==="__fav"?favs.has(b._i):b.c===cur);
 if(q){const t=q.trim();l=l.filter(b=>(b.t+" "+b.a).includes(t))}
 if(sort==="title")l=[...l].sort((a,b)=>a.t.localeCompare(b.t,'ar'));
 else if(sort==="author")l=[...l].sort((a,b)=>(a.a||'ـ').localeCompare(b.a||'ـ','ar'));
 return l;}
 function render(){const list=curList();
-document.getElementById('crumb').innerHTML=(cur==="الكل"?"كل الكتب":cur==="__fav"?"⭐ المفضّلة":cur)+' <span>('+list.length+' كتاب)</span>';
+document.getElementById('crumb').innerHTML=(cur==="الكل"?"كل الكتب":cur==="__fav"?"⭐ المفضّلة":cur==="ملخصات"?"📄 الملخّصات":cur)+' <span>('+list.length+(cur==="ملخصات"?' ملخص':' كتاب')+')</span>';
 const g=document.getElementById('grid');
 if(!list.length){g.innerHTML='';document.getElementById('empty').style.display='block';return}
 document.getElementById('empty').style.display='none';
